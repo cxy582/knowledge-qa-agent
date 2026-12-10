@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# 环境与密钥
+.env
+
+# 用户数据（不入库，避免版权与隐私问题）
+data/raw/*
+data/storage/*
+!data/raw/.gitkeep
+!data/storage/.gitkeep
+# 本地模型缓存（Whisper / BGE，体积大且可重新下载）
+data/models/
+# 索引快照备份（重命名等写操作前的安全副本）
+data/storage.backup-*/
+# 临时脚本 / 截图等本地调试产物
+_*.js
+*.log
+# WorkBuddy 预览工具元数据（二进制，无版本管理价值）
+*.miora
+
+# 工具缓存
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store

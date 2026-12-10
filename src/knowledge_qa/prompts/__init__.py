@@ -1,0 +1,5 @@
+"""提示词模板导出。"""
+
+from .templates import ANSWER_PROMPT, REWRITE_PROMPT, VALIDATE_PROMPT
+
+__all__ = ["ANSWER_PROMPT", "REWRITE_PROMPT", "VALIDATE_PROMPT"]

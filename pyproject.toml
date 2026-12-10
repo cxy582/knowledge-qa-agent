@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knowledge-qa-agent"
+version = "0.3.0"
+description = "带来源溯源的通用知识库问答 Agent：导入文档/网页/笔记，回答时给出页码与原文引用"
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+license = { text = "MIT" }
+authors = [{ name = "Your Name" }]
+keywords = ["rag", "llm", "agent", "langgraph", "llamaindex", "knowledge-base"]
+dependencies = [
+    "llama-index-core>=0.12",
+    "llama-index-llms-deepseek>=0.2",
+    "llama-index-embeddings-huggingface>=0.5",
+    "llama-index-readers-file>=0.4",
+    "llama-index-readers-web>=0.4",
+    "llama-index-retrievers-bm25>=0.5",
+    "langgraph>=0.2",
+    "python-dotenv>=1.0",
+    "pydantic>=2.7",
+]
+
+[project.optional-dependencies]
+web = ["streamlit>=1.40"]
+# av 19 移除了 faster-whisper 依赖的 metadata_errors 参数，必须限制 <19
+media = ["faster-whisper>=1.1", "av<19", "yt-dlp>=2024.1"]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
+[project.scripts]
+knowledge-qa = "knowledge_qa.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
