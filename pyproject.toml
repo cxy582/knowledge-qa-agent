@@ -9,7 +9,7 @@ description = "带来源溯源的通用知识库问答 Agent：导入文档/网�
 readme = "README.md"
 requires-python = ">=3.10,<3.14"
 license = { text = "MIT" }
-authors = [{ name = "Your Name" }]
+authors = [{ name = "mumu" }]
 keywords = ["rag", "llm", "agent", "langgraph", "llamaindex", "knowledge-base"]
 dependencies = [
     "llama-index-core>=0.12",
