@@ -20,6 +20,15 @@ _CITATION_RE = re.compile(r"\[(\d+)\]")
 _NO_INFO_MARKERS = ("知识库中没有", "没有足够信息", "无法回答")
 
 
+def is_no_info_answer(answer: str) -> bool:
+    """判断答案是否表达了「知识库无相关信息」，用于统一拒答状态。
+
+    抽成模块级函数便于单元测试；生成阶段（validate）与收尾阶段（finish）
+    共用同一套判定，避免语义与状态不一致。
+    """
+    return any(marker in answer for marker in _NO_INFO_MARKERS)
+
+
 def _hits_to_dict(
     hits: list, vector_scores: dict[str, float] | None = None
 ) -> list[Hit]:
@@ -136,7 +145,7 @@ def build_agent(index: VectorStoreIndex, llm: LLM, settings: Settings):
     def validate_citations(state: AgentState) -> dict:
         answer = state["answer"]
         # 拒答语义直接通过校验
-        if any(marker in answer for marker in _NO_INFO_MARKERS):
+        if is_no_info_answer(answer):
             return {"citation_valid": True}
         numbers = [int(n) for n in _CITATION_RE.findall(answer)]
         valid = bool(numbers) and all(1 <= n <= len(state["hits"]) for n in numbers)
@@ -158,9 +167,19 @@ def build_agent(index: VectorStoreIndex, llm: LLM, settings: Settings):
         }
 
     def finish(state: AgentState) -> dict:
+        # LLM 在生成阶段已表达「知识库中没有足够信息」时，语义上就是拒答。
+        # 若仍标记 ok，会出现「答案说不知道、状态却是 ok、评测判失败」的不一致，
+        # 前端也会把它当成正常答案展示。这里统一转成 refused，保证三处行为一致。
+        answer = state["answer"]
+        if is_no_info_answer(answer):
+            return {
+                "status": "refused",
+                "message": "知识库中没有足够信息回答这个问题，请尝试导入更多相关资料。",
+                "citations": [],
+            }
         return {
             "status": "ok",
-            "citations": _extract_citations(state["answer"], state["hits"]),
+            "citations": _extract_citations(answer, state["hits"]),
         }
 
     # ---- 路由函数 ----

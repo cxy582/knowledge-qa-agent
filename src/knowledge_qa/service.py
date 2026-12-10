@@ -307,6 +307,20 @@ class KnowledgeService:
             "source_url": str(meta0["source_url"]) if meta0.get("source_url") else None,
         }
 
+    def knowledge_graph(self, max_concepts: int = 60) -> dict:
+        """构建并返回知识图谱（文档—概念共现图）。"""
+        from .graph import build_graph
+
+        if self.index is None:
+            return {"nodes": [], "edges": [], "stats": {"doc_count": 0, "concept_count": 0}}
+        return build_graph(list(self.index.docstore.docs.values()), max_concepts=max_concepts)
+
+    def compare(self, question: str) -> dict:
+        """跨文档对比问答：强制多来源取证后生成结构化对比答案。"""
+        from .compare import compare as run_compare
+
+        return run_compare(self, question).to_dict()
+
     def ask(self, question: str) -> AnswerResult:
         """提问，返回带来源引用的答案及检索过程调试信息。"""
         if self.index is None:

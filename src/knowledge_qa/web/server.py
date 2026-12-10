@@ -205,6 +205,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json({"ok": True})
             return
 
+        if path == "/api/graph":
+            try:
+                self._json(get_service().knowledge_graph())
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("构建知识图谱失败")
+                self._json({"error": str(exc)}, 500)
+            return
+
         if path == "/media":
             try:
                 target = resolve_media_file(parse_qs(query).get("file", [""])[0])
@@ -375,6 +383,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json({"error": str(exc)}, 400)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("文档重命名失败")
+                self._json({"error": str(exc)}, 500)
+            return
+
+        if path == "/api/compare":
+            question = str(payload.get("question", "")).strip()
+            if not question:
+                self._json({"error": "问题不能为空"}, 400)
+                return
+            try:
+                self._json(get_service().compare(question))
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("跨文档对比失败")
                 self._json({"error": str(exc)}, 500)
             return
 

@@ -24,6 +24,8 @@ _*.js
 *.log
 # WorkBuddy 预览工具元数据（二进制，无版本管理价值）
 *.miora
+# 评测报告（运行时生成，每次内容不同）
+reports/
 
 # 工具缓存
 .pytest_cache/

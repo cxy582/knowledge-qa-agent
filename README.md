@@ -17,6 +17,9 @@
 - **多任务会话**：顶部任务栏可新建 / 切换 / 重命名 / 关闭任务，每个任务独立保存问答与证据，刷新页面不丢失。
 - **文档即时查阅**：左栏双击已导入的文档，弹出独立窗口查看原文，支持打印；每篇文档一个窗口，方便对照。
 - **本机文件选择器**：点按钮打开系统文件对话框选文件 / 文件夹，无需手输路径，选完自动导入。
+- **跨文档对比**：开启「对比模式」后强制从多篇文档取证，生成带来源引用的结构化对比答案。
+- **知识图谱可视化**：自动抽取文档—概念关联并绘制关系图，点击节点高亮邻居。
+- **可量化评测**：内置评测集与引用准确率指标，一条命令输出通过率、拒答准确率、引用命中率等报告。
 
 ## 🏗️ 架构
 
@@ -157,6 +160,50 @@ knowledge-qa dashboard
 
 > 另有 `knowledge-qa serve` 提供 Streamlit 界面，需先 `pip install -e ".[web]"`；功能较简，主推 `dashboard`。
 
+### 6. 评测、跨文档对比与知识图谱（v0.4）
+
+**评测集与引用准确率**——导入示例笔记后可复现：
+
+```bash
+knowledge-qa eval --dataset examples/eval_set.json --out reports
+```
+
+输出综合通过率、拒答准确率、误拒率、引用命中率、引用精确率、关键词命中率，并在 `reports/` 生成 JSON 与 Markdown 报告。评测集是 JSON，可自行添加用例：
+
+```json
+{
+  "name": "我的评测集",
+  "cases": [
+    {
+      "question": "RAG 为什么能减少幻觉？",
+      "expect_sources": ["RAG技术笔记.md"],
+      "expect_keywords": ["引用", "幻觉"],
+      "should_refuse": false
+    },
+    { "question": "量子色动力学第八种衰变模式？", "should_refuse": true }
+  ]
+}
+```
+
+- `expect_sources`：期望命中的来源名（命中任意一个即算引用命中）
+- `expect_keywords`：答案中期望出现的关键词
+- `should_refuse: true`：库外问题，期望系统拒答
+
+**跨文档对比**——命令行或界面输入框上方的「跨文档对比」开关：
+
+```bash
+knowledge-qa compare "两篇文档对项目管理的看法有什么差异？"
+```
+
+**知识图谱**：
+
+```bash
+knowledge-qa graph --out data/graph.json   # 导出 JSON
+knowledge-qa graph                          # 终端打印摘要与数据
+```
+
+界面右栏「知识图谱」区块会随知识库变化自动刷新，点击概念节点可高亮其关联。
+
 ## 📁 项目结构
 
 ```
@@ -170,6 +217,9 @@ knowledge_qa_agent/
 │   ├── retrieval/         # 检索层：混合检索 + RRF + 拒答
 │   ├── agent/             # LangGraph 编排层
 │   ├── prompts/           # 提示词模板
+│   ├── eval/              # 评测模块：评测集 + 引用准确率指标
+│   ├── graph/             # 知识图谱：概念抽取 + 共现关系
+│   ├── compare.py         # 跨文档对比问答
 │   ├── web/               # 零依赖可视化界面（server.py + index.html + document.html）
 │   ├── app.py             # Streamlit 界面（可选）
 │   └── cli.py             # 命令行入口
@@ -186,9 +236,11 @@ knowledge_qa_agent/
 - [x] v0.1 多来源导入 + 带引用问答 + 拒答机制 + Streamlit 界面
 - [x] v0.2 可视化工作台 + 多任务栏 + 系统文件选择器 + 文档重命名
 - [x] v0.3 视频 / 音频转写入库 + B 站链接智能补全 + 时间戳引用与片段跳播 + 国内镜像适配
-- [ ] v0.4 评测集与引用准确率指标
-- [ ] v0.4 跨文档对比、知识图谱可视化
+- [x] v0.4 评测集与引用准确率指标
+- [x] v0.4 跨文档对比、知识图谱可视化
 - [ ] v1.0 Docker 部署 + 文档站
+
+当前开发版本为 `0.4.0-dev`（在 `feature/v0.4-eval-and-graph` 分支），详见 [CHANGELOG.md](CHANGELOG.md)。
 
 > 各版本的具体变更见 [CHANGELOG.md](CHANGELOG.md)。
 

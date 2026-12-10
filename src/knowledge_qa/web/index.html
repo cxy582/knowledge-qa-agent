@@ -449,6 +449,21 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
   .composer-hint { margin-top: 9px; font-size: 11px; color: var(--muted); }
+  .compare-toggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.5px; color: var(--muted); cursor: pointer;
+    padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
+    background: transparent; margin-bottom: 8px; transition: all .15s;
+  }
+  .compare-toggle:hover { border-color: var(--accent-2); color: var(--ink); }
+  .compare-toggle.on { background: var(--accent-bg); color: var(--accent); border-color: var(--accent-2); }
+  .compare-toggle svg { width: 14px; height: 14px; }
+  .compare-badge {
+    display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 4px;
+    background: var(--accent-bg); color: var(--accent); margin-left: 8px; font-weight: 500;
+  }
+  .compare-sources { margin-top: 10px; font-size: 11.5px; color: var(--muted); }
+  .compare-sources b { color: var(--ink-2); font-weight: 500; }
 
   /* ---------- 右栏 ---------- */
   .gauge-value { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 16px; }
@@ -559,6 +574,23 @@
     line-height: 1.8;
     text-align: center;
   }
+
+  /* ---------- 知识图谱 ---------- */
+  .graph-wrap { position: relative; }
+  .graph-svg { width: 100%; height: 240px; display: block; }
+  .graph-svg .edge { stroke: var(--line); stroke-width: 1; }
+  .graph-svg .edge.co { stroke: var(--accent-2); stroke-opacity: .5; }
+  .graph-svg .node { cursor: pointer; }
+  .graph-svg .node.doc-node circle { fill: var(--accent); }
+  .graph-svg .node.concept-node circle { fill: var(--panel); stroke: var(--accent-2); stroke-width: 1.2; }
+  .graph-svg .node text { font-size: 9.5px; fill: var(--ink-2); pointer-events: none; }
+  .graph-svg .node.doc-node text { fill: var(--ink); font-weight: 600; }
+  .graph-svg .node.dim { opacity: .18; }
+  .graph-svg .node.hl circle { stroke: var(--accent); stroke-width: 2; }
+  .graph-legend { display: flex; gap: 14px; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
+  .graph-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  .graph-legend .d { background: var(--accent); }
+  .graph-legend .c { background: var(--panel); border: 1px solid var(--accent-2); }
 
   /* ---------- toast ---------- */
   .toast {
@@ -701,6 +733,12 @@
     </div>
 
     <div class="composer">
+      <button class="compare-toggle" id="compareToggle" type="button" title="开启后强制从多篇文档取证并生成对比答案">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M2.5 3.5h4v9h-4zM9.5 3.5h4v9h-4z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+        </svg>
+        <span id="compareToggleText">跨文档对比</span>
+      </button>
       <div class="composer-inner">
         <textarea id="question" rows="1" placeholder="输入你的问题…"></textarea>
         <button class="send" id="sendBtn" title="发送" aria-label="发送">
@@ -729,6 +767,11 @@
       <div class="section-head"><span class="label">Agent 流程</span></div>
       <div id="flowBox"><div class="panel-empty">改写 → 检索 → 判定 → 生成校验</div></div>
     </div>
+
+    <div class="section">
+      <div class="section-head"><span class="label">知识图谱</span><span class="mono" id="graphMeta" style="font-size:11px;color:var(--muted)"></span></div>
+      <div class="graph-wrap" id="graphBox"><div class="panel-empty">导入资料后自动生成「文档—概念」关系图</div></div>
+    </div>
   </aside>
 </div>
 
@@ -754,6 +797,8 @@
 const $ = (id) => document.getElementById(id);
 let busy = false;
 let lastStats = null;
+let compareMode = false;
+let graphData = null;
 
 /* ---------- 多任务会话 ----------
    每个任务独立保存问答记录、草稿与右侧检索面板状态，
@@ -863,6 +908,7 @@ function renderStats(s) {
           <div class="mini-track"><div class="mini-fill" style="width:${(x.chunks / maxChunk * 100).toFixed(0)}%"></div></div>
         </div>`).join("")
     : `<div class="empty-mini">暂无文档</div>`;
+  loadGraph();  // 知识库变化后同步刷新图谱（静默失败，不影响主流程）
 }
 async function refreshStats() {
   try { renderStats(await api("/api/status")); }
@@ -956,6 +1002,88 @@ function renderFlow(result) {
     </div>`).join("") + `</div>`;
 }
 
+/* ---------- 知识图谱渲染 ----------
+   确定性环形布局（不引入力学库）：文档节点居中一列，概念节点环绕，
+   点击节点高亮其直接邻居。纯 SVG，零依赖。 */
+function renderGraph(data) {
+  graphData = data;
+  const box = $("graphBox");
+  if (!box) return;
+  const nodes = data.nodes || [];
+  const edges = data.edges || [];
+  const docNodes = nodes.filter((n) => n.id.startsWith("doc:"));
+  const conNodes = nodes.filter((n) => !n.id.startsWith("doc:"));
+  if (!nodes.length) {
+    box.innerHTML = `<div class="panel-empty">导入资料后，这里显示文档与概念的关联图</div>`;
+    if ($("graphMeta")) $("graphMeta").textContent = "";
+    return;
+  }
+  const W = 300, H = 240, cx = W / 2, cy = H / 2;
+  const pos = {};
+  // 文档节点：纵向居中排列
+  docNodes.forEach((n, i) => {
+    pos[n.id] = { x: cx, y: cy + (i - (docNodes.length - 1) / 2) * Math.min(52, 150 / Math.max(1, docNodes.length)) };
+  });
+  // 概念节点：外圈均分
+  const r = Math.min(100, 46 + conNodes.length * 1.5);
+  conNodes.forEach((n, i) => {
+    const a = (i / Math.max(1, conNodes.length)) * Math.PI * 2 - Math.PI / 2;
+    pos[n.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.82 };
+  });
+
+  const lineHtml = edges.map((e) => {
+    const a = pos[e.source], b = pos[e.target];
+    if (!a || !b) return "";
+    return `<line class="edge ${e.kind === "cooccur" ? "co" : ""}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" data-s="${esc(e.source)}" data-t="${esc(e.target)}"/>`;
+  }).join("");
+
+  const nodeHtml = nodes.map((n) => {
+    const p = pos[n.id];
+    if (!p) return "";
+    const isDoc = n.id.startsWith("doc:");
+    const size = isDoc ? 7 : Math.min(6, 2.5 + (n.size || 1) * 0.25);
+    const label = isDoc ? n.label.replace(/\.(md|pdf|docx?|txt)$/i, "") : n.label;
+    return `<g class="node ${isDoc ? "doc-node" : "concept-node"}" data-id="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})">
+      <circle r="${size.toFixed(1)}"/>
+      <text x="${(size + 3).toFixed(1)}" y="3">${esc(label.slice(0, 8))}</text>
+    </g>`;
+  }).join("");
+
+  box.innerHTML = `<div class="graph-wrap">
+    <svg class="graph-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
+      ${lineHtml}${nodeHtml}
+    </svg>
+    <div class="graph-legend"><span><i class="d"></i>文档</span><span><i class="c"></i>概念</span></div>
+  </div>`;
+
+  box.querySelectorAll(".node").forEach((el) => {
+    el.addEventListener("click", () => {
+      const id = el.dataset.id;
+      const neighbors = new Set([id]);
+      box.querySelectorAll(".edge").forEach((ln) => {
+        if (ln.dataset.s === id) neighbors.add(ln.dataset.t);
+        if (ln.dataset.t === id) neighbors.add(ln.dataset.s);
+      });
+      box.querySelectorAll(".node").forEach((n) => {
+        n.classList.toggle("dim", !neighbors.has(n.dataset.id));
+        n.classList.toggle("hl", n.dataset.id === id);
+      });
+      box.querySelectorAll(".edge").forEach((ln) => {
+        const touch = ln.dataset.s === id || ln.dataset.t === id;
+        ln.style.opacity = touch ? "1" : ".15";
+      });
+    });
+  });
+  if ($("graphMeta")) {
+    const st = data.stats || {};
+    $("graphMeta").textContent = `${st.doc_count || 0} 文档 · ${st.concept_count || 0} 概念`;
+  }
+}
+async function loadGraph() {
+  try { renderGraph(await api("/api/graph")); }
+  catch (e) { /* 图谱非核心功能，静默失败 */ }
+}
+
 /* ---------- 答案渲染 ---------- */
 function answerHtml(text) {
   return esc(text)
@@ -983,9 +1111,12 @@ function itemHtml(item) {
   }
   const r = item.result || {};
   const ok = r.status === "ok";
-  const head = `<div class="answer-head"><span class="label">回答</span><span class="cost">${r.elapsed_ms || 0} ms</span></div>`;
+  const head = `<div class="answer-head"><span class="label">回答${r.is_compare ? '<span class="compare-badge">跨文档对比</span>' : ''}</span><span class="cost">${r.elapsed_ms || 0} ms</span></div>`;
+  const sourcesLine = r.is_compare && (r.sources || []).length
+    ? `<div class="compare-sources"><b>对比来源：</b>${esc((r.sources || []).join(" · "))}</div>`
+    : "";
   const body = ok
-    ? `<div class="answer-body">${answerHtml(r.answer || "")}</div>`
+    ? `<div class="answer-body">${answerHtml(r.answer || "")}</div>${sourcesLine}`
     : `<div class="refuse-card">
          <div class="rf-title">未找到可靠依据</div>
          <p>${esc(r.message || "知识库中没有足够信息回答这个问题。")}</p>
@@ -1106,7 +1237,31 @@ async function ask(question) {
   renderActive();
   setBusy(true);
   try {
-    item.result = await api("/api/ask", { question: q });
+    if (compareMode) {
+      const r = await api("/api/compare", { question: q });
+      // 规范化成与 ask 结果兼容的结构，复用现有渲染流程
+      item.result = {
+        status: r.status,
+        answer: r.answer,
+        message: r.message,
+        elapsed_ms: r.elapsed_ms,
+        is_compare: true,
+        sources: r.sources || [],
+        debug: {
+          best_vector_score: (r.citations || []).length
+            ? Math.max(...r.citations.map((c) => Number(c.vector_score) || 0)) : 0,
+          threshold: lastStats ? lastStats.threshold : 0.3,
+          hits: (r.citations || []).map((c) => ({
+            source_name: c.source_name, text: c.quote,
+            vector_score: c.vector_score, page_label: c.page_label,
+            timestamp: c.timestamp, rrf_score: 0,
+          })),
+          relevant: r.status === "ok",
+        },
+      };
+    } else {
+      item.result = await api("/api/ask", { question: q });
+    }
   } catch (e) {
     item.error = e.message;
   } finally {
@@ -1367,6 +1522,13 @@ $("taskbar").addEventListener("dblclick", (e) => {
   if (task && !e.target.closest("[data-close]")) renameTask(task);
 });
 $("sendBtn").addEventListener("click", () => ask($("question").value));
+$("compareToggle").addEventListener("click", () => {
+  compareMode = !compareMode;
+  $("compareToggle").classList.toggle("on", compareMode);
+  $("compareToggleText").textContent = compareMode ? "对比模式：开" : "跨文档对比";
+  $("question").placeholder = compareMode ? "跨文档对比：输入想比较的问题…" : "输入你的问题…";
+  toast(compareMode ? "已开启跨文档对比：会从多来源取证" : "已关闭跨文档对比");
+});
 $("question").addEventListener("input", () => {
   autoGrow();
   active().draft = $("question").value;

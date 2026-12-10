@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
+from .config import PROJECT_ROOT
 from .service import KnowledgeService
 
 
@@ -30,6 +32,17 @@ def _build_parser() -> argparse.ArgumentParser:
     ask = sub.add_parser("ask", help="向知识库提问")
     ask.add_argument("question", help="问题内容")
 
+    ev = sub.add_parser("eval", help="运行评测集，输出引用准确率等指标")
+    ev.add_argument("--dataset", default="examples/eval_set.json", help="评测集 JSON 路径")
+    ev.add_argument("--out", default="reports", help="报告输出目录")
+
+    cmp = sub.add_parser("compare", help="跨文档对比问答（强制多来源取证）")
+    cmp.add_argument("question", help="要对比的问题")
+
+    graph = sub.add_parser("graph", help="导出知识图谱 JSON")
+    graph.add_argument("--out", help="输出文件路径；不指定则打印到终端")
+    graph.add_argument("--max-concepts", type=int, default=60, help="最多保留的概念节点数")
+
     sub.add_parser("serve", help="启动 Streamlit Web 界面（需安装 [web] 可选依赖）")
 
     dash = sub.add_parser("dashboard", help="启动可视化 Web 界面（零依赖，推荐）")
@@ -49,8 +62,6 @@ def main() -> None:
 
     if args.command == "serve":
         from streamlit.web.cli import main as st_main
-
-        from .config import PROJECT_ROOT
 
         sys.argv = [
             "streamlit",
@@ -105,6 +116,51 @@ def main() -> None:
                 else:
                     loc = ""
                 print(f"[{c['index']}] {c['source_name']}{loc}")
+        return
+
+    if args.command == "compare":
+        result = service.compare(args.question)
+        if result["status"] == "refused":
+            print(f"[拒答] {result['message']}")
+            return
+        print(f"对比来源：{'、'.join(result['sources'])}")
+        print(result["answer"])
+        if result["citations"]:
+            print("\n--- 证据 ---")
+            for c in result["citations"]:
+                print(f"[{c['index']}] {c['source_name']}（相关度 {c['vector_score']:.2f}）")
+        return
+
+    if args.command == "graph":
+        import json
+
+        data = service.knowledge_graph(max_concepts=args.max_concepts)
+        stats = data["stats"]
+        summary = (
+            f"知识图谱：{stats.get('doc_count', 0)} 篇文档 / "
+            f"{stats.get('concept_count', 0)} 个概念 / {stats.get('edge_count', 0)} 条关系"
+        )
+        if args.out:
+            out = Path(args.out)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            print(f"✓ {summary}，已保存到 {out}")
+        else:
+            print(summary)
+            print(json.dumps(data, ensure_ascii=False, indent=2))
+        return
+
+    if args.command == "eval":
+        from .eval import EvalDataset, run_evaluation, write_report
+
+        dataset_path = Path(args.dataset)
+        if not dataset_path.is_absolute():
+            dataset_path = PROJECT_ROOT / dataset_path
+        summary = run_evaluation(dataset_path, service=service)
+        print("\n" + summary.render_text())
+        dataset = EvalDataset.load(dataset_path)
+        json_path, md_path = write_report(summary, dataset, args.out)
+        print(f"\n报告已保存：\n  {json_path}\n  {md_path}")
 
 
 if __name__ == "__main__":

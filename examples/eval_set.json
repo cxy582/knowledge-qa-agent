@@ -1,0 +1,69 @@
+{
+  "name": "示例笔记评测集 v1",
+  "description": "基于 examples/sample_notes 的两篇示例笔记设计：8 条库内应答问题 + 3 条库外拒答问题。导入示例笔记后运行 `knowledge-qa eval` 即可复现。",
+  "cases": [
+    {
+      "question": "RAG 是什么？它的全称是什么？",
+      "expect_sources": ["RAG技术笔记.md"],
+      "expect_keywords": ["检索增强生成", "检索"],
+      "note": "RAG 定义"
+    },
+    {
+      "question": "RAG 有哪两个核心阶段？",
+      "expect_sources": ["RAG技术笔记.md"],
+      "expect_keywords": ["索引", "检索"],
+      "note": "索引 + 检索两阶段"
+    },
+    {
+      "question": "为什么 RAG 系统要标注引用来源？",
+      "expect_sources": ["RAG技术笔记.md"],
+      "expect_keywords": ["幻觉"],
+      "note": "引用溯源的动机"
+    },
+    {
+      "question": "混合检索相比单一检索为什么效果更好？",
+      "expect_sources": ["RAG技术笔记.md"],
+      "expect_keywords": ["BM25", "RRF"],
+      "note": "混合检索与 RRF"
+    },
+    {
+      "question": "项目生命周期包含哪五个阶段？",
+      "expect_sources": ["项目管理入门.md"],
+      "expect_keywords": ["启动", "规划", "收尾"],
+      "note": "项目生命周期"
+    },
+    {
+      "question": "项目管理的关键成功因素有哪些？",
+      "expect_sources": ["项目管理入门.md"],
+      "expect_keywords": ["范围", "沟通"],
+      "note": "关键成功因素"
+    },
+    {
+      "question": "什么是项目管理？",
+      "expect_sources": ["项目管理入门.md"],
+      "expect_keywords": ["知识", "技能"],
+      "note": "项目管理定义"
+    },
+    {
+      "question": "RAG 中的向量检索和 BM25 分别擅长什么？",
+      "expect_sources": ["RAG技术笔记.md"],
+      "expect_keywords": ["语义", "关键词"],
+      "note": "两种检索的分工"
+    },
+    {
+      "question": "量子色动力学中胶子的第八种衰变模式是什么？",
+      "should_refuse": true,
+      "note": "库外问题：物理学"
+    },
+    {
+      "question": "2026 年世界杯决赛的比分是多少？",
+      "should_refuse": true,
+      "note": "库外问题：体育赛事"
+    },
+    {
+      "question": "如何申请美国 NASA 的宇航员训练项目？",
+      "should_refuse": true,
+      "note": "库外问题：航天招聘"
+    }
+  ]
+}
