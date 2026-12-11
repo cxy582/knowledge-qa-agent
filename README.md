@@ -240,7 +240,7 @@ knowledge_qa_agent/
 - [x] v0.4 跨文档对比、知识图谱可视化
 - [ ] v1.0 Docker 部署 + 文档站
 
-当前开发版本为 `0.4.0-dev`（在 `feature/v0.4-eval-and-graph` 分支），详见 [CHANGELOG.md](CHANGELOG.md)。
+当前稳定版本为 `0.4.0`，对应 `main` 分支与 `v0.4.0` tag。
 
 > 各版本的具体变更见 [CHANGELOG.md](CHANGELOG.md)。
 
