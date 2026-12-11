@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>思维导图 · 知识库问答 Agent</title>
+<style>
+  :root {
+    --bg: #F7F7F5;
+    --panel: #FFFFFF;
+    --panel-soft: #FBFBF9;
+    --ink: #1B1B19;
+    --ink-2: #4C4C46;
+    --muted: #94948C;
+    --line: #E5E4DF;
+    --line-soft: #F0EFEB;
+    --accent: #2E5A4B;
+    --accent-2: #3F7A64;
+    --accent-bg: #EDF3EF;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI",
+            "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", "Cascadia Code", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181A; --panel: #1D1F22; --panel-soft: #202226;
+      --ink: #ECECE8; --ink-2: #B4B4AE; --muted: #7C7E80;
+      --line: #2C2F33; --line-soft: #24272B;
+      --accent: #86BBA3; --accent-2: #9ACDB4; --accent-bg: #1E2C27;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 13.5px; line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column;
+  }
+  ::selection { background: var(--accent-bg); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+  .label {
+    font-size: 10.5px; font-weight: 600; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--muted);
+  }
+
+  /* 顶栏 */
+  .topbar {
+    height: 60px; flex: none; padding: 0 26px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    width: 24px; height: 24px; flex: none; border-radius: 6px;
+    background: var(--accent); color: var(--panel);
+    display: grid; place-items: center; font-size: 12px; font-weight: 700;
+  }
+  .brand-name {
+    font-size: 14px; font-weight: 600; letter-spacing: -.01em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 48vw;
+  }
+  .tag {
+    font-size: 11px; color: var(--accent); background: var(--accent-bg);
+    border: 1px solid var(--line); border-radius: 20px; padding: 2px 9px; flex: none;
+  }
+  .top-right { display: flex; align-items: center; gap: 16px; flex: none; }
+  .meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .ghost {
+    border: 1px solid var(--line); background: var(--panel);
+    border-radius: 7px; padding: 5px 12px; font-size: 12px; color: var(--ink-2);
+    transition: all .15s ease;
+  }
+  .ghost:hover { border-color: var(--accent-2); color: var(--accent); }
+
+  /* 布局 */
+  .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+  .side {
+    border-right: 1px solid var(--line); background: var(--panel-soft);
+    padding: 26px 16px; overflow-y: auto;
+  }
+  .side .label { display: block; margin-bottom: 14px; padding-left: 6px; }
+  .concept-item {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    border: 0; border-left: 2px solid transparent; background: transparent;
+    border-radius: 0 6px 6px 0; padding: 7px 9px; margin-bottom: 2px;
+    font-size: 12.5px; color: var(--ink-2); text-align: left;
+    transition: background .15s ease, color .15s ease;
+  }
+  .concept-item:hover { background: var(--panel); color: var(--ink); }
+  .concept-item.on { border-left-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+  .concept-item span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .concept-item .n { font-family: var(--mono); font-size: 11px; color: var(--muted); flex: none; }
+  .side-hint {
+    margin-top: 18px; padding: 12px 8px; border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--muted); line-height: 1.8;
+  }
+
+  .stage { position: relative; min-width: 0; display: flex; flex-direction: column; }
+  .tools {
+    flex: none; display: flex; align-items: center; gap: 6px;
+    padding: 12px 22px; border-bottom: 1px solid var(--line-soft);
+    background: var(--bg);
+  }
+  .tools .spacer { flex: 1; }
+  .tool {
+    min-width: 28px; height: 28px; padding: 0 9px;
+    border: 1px solid var(--line); background: var(--panel);
+    border-radius: 7px; font-size: 12px; color: var(--ink-2);
+  }
+  .tool:hover { border-color: var(--accent-2); color: var(--accent); }
+  .zoom-val { font-family: var(--mono); font-size: 11.5px; color: var(--muted); min-width: 44px; text-align: center; }
+  .canvas { flex: 1; min-height: 0; overflow: auto; padding: 28px; }
+  svg { display: block; margin: 0 auto; }
+  .branch { fill: none; stroke: color-mix(in srgb, var(--accent) 22%, var(--line)); stroke-width: 1.4; transition: stroke .18s ease, opacity .18s ease; }
+  .branch.on { stroke: var(--accent-2); stroke-width: 2; }
+  .co-line { stroke: var(--accent-2); stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; }
+  .center-box { fill: var(--accent); }
+  .center-title { fill: #fff; font-size: 14px; font-weight: 600; text-anchor: middle; dominant-baseline: middle; }
+  .center-cap { fill: #fff; fill-opacity: .72; font-size: 10px; text-anchor: middle; letter-spacing: .1em; }
+  .node { cursor: pointer; }
+  .node circle { fill: var(--accent-bg); stroke: var(--accent-2); stroke-width: 1.4; transition: all .18s ease; }
+  .node text { fill: var(--ink-2); font-size: 12.5px; dominant-baseline: middle; }
+  .node .cnt { fill: var(--muted); font-size: 10.5px; font-family: var(--mono); }
+  .node.on circle { fill: var(--accent); stroke: var(--accent); r: 6; }
+  .node.on text { fill: var(--accent); font-weight: 600; }
+  .node.dim { opacity: .3; }
+  .branch.dim { opacity: .18; }
+  .empty { color: var(--muted); padding: 60px 20px; text-align: center; font-size: 13px; }
+
+  @media (max-width: 760px) {
+    .layout { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    .side { border-right: 0; border-bottom: 1px solid var(--line); max-height: 180px; }
+    .side-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">K</div>
+    <span class="brand-name" id="title">思维导图</span>
+    <span class="tag">单篇文档</span>
+  </div>
+  <div class="top-right">
+    <span class="meta" id="meta"></span>
+    <button class="ghost" id="closeBtn" title="Esc">关闭</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <span class="label">概念索引</span>
+    <div id="conceptList"></div>
+    <div class="side-hint">点击任一概念可高亮它与本文档的关联；虚线表示同一片段内的共现关系。每篇文档独立成图，互不堆叠。</div>
+  </aside>
+  <div class="stage">
+    <div class="tools">
+      <button class="tool" id="zoomOut" title="缩小">−</button>
+      <span class="zoom-val" id="zoomVal">100%</span>
+      <button class="tool" id="zoomIn" title="放大">+</button>
+      <span class="spacer"></span>
+      <button class="tool" id="resetBtn">复位</button>
+    </div>
+    <div class="canvas" id="canvas"><div class="empty" id="empty">正在加载思维导图…</div></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+(function () {
+  var name = new URLSearchParams(location.search).get("name") || "";
+  var svgEl = null, graph = null, zoom = 1, baseZoom = 1, activeId = "";
+  var W = 900, H = 560;
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function shortLabel(s) {
+    return String(s).replace(/\.(md|markdown|pdf|docx?|txt)$/i, "");
+  }
+
+  function setZoom(z) {
+    zoom = Math.max(0.5, Math.min(1.8, z));
+    if (svgEl) {
+      svgEl.setAttribute("width", String(Math.round(W * zoom)));
+      svgEl.setAttribute("height", String(Math.round(H * zoom)));
+    }
+    document.getElementById("zoomVal").textContent = Math.round(zoom / baseZoom * 100) + "%";
+  }
+
+  function highlight(id) {
+    if (!svgEl) return;
+    var related = {};
+    (graph.edges || []).forEach(function (e) {
+      if (e.kind !== "cooccur") return;
+      if (e.source === id) related[e.target] = true;
+      if (e.target === id) related[e.source] = true;
+    });
+    var on = !!id;
+    svgEl.querySelectorAll(".node").forEach(function (el) {
+      var nid = el.dataset.id;
+      el.classList.toggle("on", on && nid === id);
+      el.classList.toggle("dim", on && nid !== id && !related[nid]);
+    });
+    svgEl.querySelectorAll(".branch").forEach(function (el) {
+      var touch = el.dataset.id === id;
+      el.classList.toggle("on", on && touch);
+      el.classList.toggle("dim", on && !touch);
+    });
+    svgEl.querySelectorAll(".co-line").forEach(function (el) {
+      el.style.display = on && (el.dataset.a === id || el.dataset.b === id) ? "" : "none";
+    });
+    document.querySelectorAll(".concept-item").forEach(function (b) {
+      b.classList.toggle("on", on && b.dataset.id === id);
+    });
+  }
+
+  function render(data) {
+    graph = data;
+    var concepts = (data.nodes || []).filter(function (n) { return n.type === "concept"; });
+    var st = data.stats || {};
+    document.getElementById("title").textContent = shortLabel(data.name || name);
+    document.title = shortLabel(data.name || name) + " · 思维导图";
+    document.getElementById("meta").textContent =
+      (st.concept_count || concepts.length) + " 概念 · " + (st.chunk_count || 0) + " 片段";
+
+    document.getElementById("conceptList").innerHTML = concepts.length
+      ? concepts.map(function (n) {
+          return '<button class="concept-item" data-id="' + esc(n.id) + '">' +
+            '<span>' + esc(n.label) + '</span><span class="n">' + (n.size || 1) + '</span></button>';
+        }).join("")
+      : '<div class="side-hint" style="border:0;margin-top:0">这篇文档还没有可抽取的概念。</div>';
+
+    // 左右分列，每个概念独占一行，标签完整显示，不堆叠
+    var left = [], right = [];
+    concepts.forEach(function (n, i) { (i % 2 === 0 ? left : right).push(n); });
+    var perSide = Math.max(left.length, right.length, 6);
+    var gap = 50;
+    H = Math.max(520, 150 + perSide * gap);
+    var cx = W / 2, cy = H / 2, dx = 235;
+    var pos = {};
+    function place(list, sign) {
+      list.forEach(function (n, j) {
+        pos[n.id] = {
+          x: cx + sign * dx,
+          y: cy + (j - (list.length - 1) / 2) * gap,
+          sign: sign
+        };
+      });
+    }
+    place(left, -1);
+    place(right, 1);
+
+    var branches = concepts.map(function (n) {
+      var p = pos[n.id];
+      var sx = cx + p.sign * 92;
+      var c1 = sx + p.sign * 80, c2 = p.x - p.sign * 80;
+      return '<path class="branch" data-id="' + esc(n.id) + '" d="M ' + sx + ' ' + cy +
+        ' C ' + c1 + ' ' + cy + ' ' + c2 + ' ' + p.y + ' ' + p.x + ' ' + p.y + '"/>';
+    }).join("");
+
+    var coLines = (data.edges || []).filter(function (e) {
+      return e.kind === "cooccur" && pos[e.source] && pos[e.target];
+    }).map(function (e) {
+      var a = pos[e.source], b = pos[e.target];
+      return '<line class="co-line" data-a="' + esc(e.source) + '" data-b="' + esc(e.target) +
+        '" x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y +
+        '" style="display:none"/>';
+    }).join("");
+
+    var nodes = concepts.map(function (n) {
+      var p = pos[n.id], sign = p.sign;
+      var tx = p.x + sign * 13;
+      var anchor = sign < 0 ? "end" : "start";
+      return '<g class="node" data-id="' + esc(n.id) + '">' +
+        '<circle cx="' + p.x + '" cy="' + p.y + '" r="5"/>' +
+        '<text x="' + tx + '" y="' + p.y + '" text-anchor="' + anchor + '">' + esc(n.label) + '</text>' +
+        '</g>';
+    }).join("");
+
+    var title = shortLabel(data.name || name);
+    var center =
+      '<rect class="center-box" x="' + (cx - 92) + '" y="' + (cy - 27) + '" width="184" height="54" rx="12"/>' +
+      '<text class="center-title" x="' + cx + '" y="' + (cy - 4) + '">' + esc(title.slice(0, 14)) + '</text>' +
+      '<text class="center-cap" x="' + cx + '" y="' + (cy + 15) + '">DOCUMENT</text>';
+
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("id", "mindSvg");
+    svg.innerHTML = coLines + branches + center + nodes;
+    var canvas = document.getElementById("canvas");
+    canvas.innerHTML = "";
+    canvas.appendChild(svg);
+    svgEl = svg;
+
+    baseZoom = Math.min(1, Math.max(0.55, (canvas.clientWidth - 56) / W));
+    setZoom(baseZoom);
+
+    svg.addEventListener("click", function (e) {
+      var node = e.target.closest(".node");
+      if (!node) { activeId = ""; highlight(null); return; }
+      activeId = activeId === node.dataset.id ? "" : node.dataset.id;
+      highlight(activeId || null);
+    });
+    document.getElementById("conceptList").addEventListener("click", function (e) {
+      var btn = e.target.closest(".concept-item");
+      if (!btn) return;
+      activeId = activeId === btn.dataset.id ? "" : btn.dataset.id;
+      highlight(activeId || null);
+    });
+  }
+
+  document.getElementById("zoomIn").addEventListener("click", function () { setZoom(zoom + 0.15); });
+  document.getElementById("zoomOut").addEventListener("click", function () { setZoom(zoom - 0.15); });
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    setZoom(baseZoom);
+    activeId = "";
+    highlight(null);
+  });
+  document.getElementById("closeBtn").addEventListener("click", function () { window.close(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") window.close(); });
+
+  if (!name) {
+    document.getElementById("empty").textContent = "缺少文档名称参数。";
+    return;
+  }
+  fetch("/api/mindmap?name=" + encodeURIComponent(name))
+    .then(function (r) { if (!r.ok) throw new Error("接口返回 " + r.status); return r.json(); })
+    .then(render)
+    .catch(function (err) {
+      document.getElementById("empty").textContent = "无法加载思维导图：" + err.message;
+    });
+})();
+</script>
+</body>
+</html>

@@ -68,14 +68,14 @@
   .label {
     font-size: 10.5px;
     font-weight: 600;
-    letter-spacing: .11em;
+    letter-spacing: .13em;
     text-transform: uppercase;
     color: var(--muted);
   }
   .num {
     font-family: var(--mono);
     font-variant-numeric: tabular-nums;
-    font-size: 30px;
+    font-size: 32px;
     font-weight: 400;
     letter-spacing: -.04em;
     line-height: 1.1;
@@ -135,18 +135,20 @@
   /* ---------- 三栏布局 ---------- */
   .workspace {
     display: grid;
-    grid-template-columns: 258px minmax(400px, 1fr) 336px;
+    grid-template-columns: 250px minmax(400px, 1fr) 320px;
     height: calc(100vh - 62px);
   }
   /* 三栏各自滚动：点击角标定位证据时不会把整页掀走 */
-  .col { padding: 26px 24px 40px; min-width: 0; overflow-y: auto; }
+  .col { padding: 28px 26px 44px; min-width: 0; overflow-y: auto; }
   .col-left { border-right: 1px solid var(--line); }
   .col-right { border-left: 1px solid var(--line); background: var(--panel-soft); position: relative; }
+  .col-right .section { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line-soft); }
+  .col-right .section:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
   .col-main { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-  .section { margin-bottom: 30px; }
+  .section { margin-bottom: 28px; }
   .section-head {
     display: flex; align-items: baseline; justify-content: space-between;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
 
   /* ---------- 左栏 ---------- */
@@ -220,13 +222,13 @@
     transition: border-color .15s ease;
   }
   .field::placeholder { color: var(--muted); }
-  .field:focus { border-color: var(--accent-2); outline: none; }
+  .field:focus { border-color: var(--accent-2); outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
   .btn {
     border: 1px solid var(--line);
     background: var(--panel);
     color: var(--ink);
-    border-radius: 8px;
-    padding: 8px 14px;
+    border-radius: 7px;
+    padding: 8px 13px;
     font-size: 12.5px;
     font-weight: 500;
     transition: all .15s ease;
@@ -329,7 +331,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 34px 40px 24px;
+    padding: 38px 44px 28px;
   }
   .welcome {
     max-width: 470px;
@@ -338,7 +340,7 @@
   }
   .welcome-art { width: 74px; height: 74px; margin: 0 auto 22px; opacity: .9; }
   .welcome h1 {
-    font-size: 21px; font-weight: 600; letter-spacing: -.025em;
+    font-size: 22px; font-weight: 600; letter-spacing: -.025em;
     margin: 0 0 10px;
   }
   .welcome p { color: var(--muted); font-size: 13px; margin: 0 0 26px; line-height: 1.8; }
@@ -416,7 +418,7 @@
   .composer {
     border-top: 1px solid var(--line);
     background: var(--panel);
-    padding: 16px 40px 18px;
+    padding: 16px 44px 20px;
   }
   .composer-inner {
     display: flex; align-items: flex-end; gap: 12px;
@@ -426,7 +428,7 @@
     padding: 10px 10px 10px 16px;
     transition: border-color .15s ease;
   }
-  .composer-inner:focus-within { border-color: var(--accent-2); }
+  .composer-inner:focus-within { border-color: var(--accent-2); box-shadow: 0 0 0 3px var(--accent-bg); }
   #question {
     flex: 1; border: 0; background: transparent; resize: none;
     outline: none; font-size: 13.5px; line-height: 1.6;
@@ -576,21 +578,29 @@
   }
 
   /* ---------- 知识图谱 ---------- */
-  .graph-wrap { position: relative; }
-  .graph-svg { width: 100%; height: 240px; display: block; }
-  .graph-svg .edge { stroke: var(--line); stroke-width: 1; }
-  .graph-svg .edge.co { stroke: var(--accent-2); stroke-opacity: .5; }
-  .graph-svg .node { cursor: pointer; }
-  .graph-svg .node.doc-node circle { fill: var(--accent); }
-  .graph-svg .node.concept-node circle { fill: var(--panel); stroke: var(--accent-2); stroke-width: 1.2; }
-  .graph-svg .node text { font-size: 9.5px; fill: var(--ink-2); pointer-events: none; }
-  .graph-svg .node.doc-node text { fill: var(--ink); font-weight: 600; }
-  .graph-svg .node.dim { opacity: .18; }
-  .graph-svg .node.hl circle { stroke: var(--accent); stroke-width: 2; }
-  .graph-legend { display: flex; gap: 14px; font-size: 10.5px; color: var(--muted); margin-top: 6px; }
-  .graph-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
-  .graph-legend .d { background: var(--accent); }
-  .graph-legend .c { background: var(--panel); border: 1px solid var(--accent-2); }
+  /* 右栏：按文档分开的思维导图入口（不再把全部概念堆到一张图） */
+  .map-list { display: flex; flex-direction: column; gap: 6px; }
+  .map-item {
+    display: flex; align-items: center; gap: 10px; width: 100%;
+    border: 1px solid var(--line); background: var(--panel);
+    border-radius: 8px; padding: 9px 11px; text-align: left;
+    font-size: 12px; color: var(--ink-2);
+    transition: border-color .15s ease, color .15s ease, background .15s ease;
+  }
+  .map-item:hover { border-color: var(--accent-2); color: var(--accent); background: var(--accent-bg); }
+  .map-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .map-count { font-size: 10.5px; color: var(--muted); flex: none; }
+  .map-arrow { width: 12px; height: 12px; flex: none; opacity: .55; }
+  .mind-btn {
+    flex: none; display: inline-flex; align-items: center; justify-content: center;
+    width: 20px; height: 20px; padding: 0; margin: -3px -2px -3px 0;
+    border: 0; border-radius: 5px; background: transparent;
+    color: var(--muted); cursor: pointer; opacity: 0;
+    transition: opacity .15s ease, background .15s ease;
+  }
+  .src-row.doc:hover .mind-btn, .mind-btn:focus-visible { opacity: 1; }
+  .mind-btn:hover { background: var(--accent-bg); color: var(--accent); }
+  .mind-btn svg { width: 13px; height: 13px; }
 
   /* ---------- toast ---------- */
   .toast {
@@ -634,11 +644,9 @@
       <circle cx="18.5" cy="17.5" r="2.5" fill="var(--accent)"/>
     </svg>
     <span class="brand-name">Knowledge QA</span>
-    <span class="brand-sub">带来源溯源的知识库问答</span>
   </div>
   <div class="topbar-right">
     <span class="status-pill"><i class="dot" id="statusDot"></i><span id="headerMeta">正在连接…</span></span>
-    <span class="kbd mono">Enter ↵</span>
   </div>
 </header>
 
@@ -660,7 +668,7 @@
     </div>
 
     <div class="section">
-      <div class="section-head"><span class="label">文档列表</span><span class="dbl-tip">双击查看原文</span></div>
+      <div class="section-head"><span class="label">文档列表</span><span class="dbl-tip">双击看原文</span></div>
       <div id="sourceList"><div class="empty-mini">暂无文档</div></div>
     </div>
 
@@ -747,7 +755,7 @@
           </svg>
         </button>
       </div>
-      <div class="composer-hint">Enter 发送 · Shift + Enter 换行 · 回答依据当前知识库，不会凭空编造</div>
+      <div class="composer-hint">Enter 发送 · Shift + Enter 换行 · 回答只依据你的知识库</div>
     </div>
   </main>
 
@@ -769,8 +777,8 @@
     </div>
 
     <div class="section">
-      <div class="section-head"><span class="label">知识图谱</span><span class="mono" id="graphMeta" style="font-size:11px;color:var(--muted)"></span></div>
-      <div class="graph-wrap" id="graphBox"><div class="panel-empty">导入资料后自动生成「文档—概念」关系图</div></div>
+      <div class="section-head"><span class="label">思维导图</span><span class="mono" id="mapMeta" style="font-size:11px;color:var(--muted)"></span></div>
+      <div id="mapBox"><div class="panel-empty">每篇文档可单独打开自己的思维导图</div></div>
     </div>
   </aside>
 </div>
@@ -798,7 +806,6 @@ const $ = (id) => document.getElementById(id);
 let busy = false;
 let lastStats = null;
 let compareMode = false;
-let graphData = null;
 
 /* ---------- 多任务会话 ----------
    每个任务独立保存问答记录、草稿与右侧检索面板状态，
@@ -894,9 +901,17 @@ function renderStats(s) {
   const maxChunk = Math.max(1, ...sources.map((x) => x.chunks));
   $("sourceList").innerHTML = sources.length
     ? sources.map((x) => `
-        <div class="src-row doc" data-name="${esc(x.name)}" title="双击查看原文 · 点铅笔改名">
+        <div class="src-row doc" data-name="${esc(x.name)}" title="双击查看原文 · 点图标打开思维导图">
           <div class="src-line">
             <span class="src-name">${esc(x.name)}</span>
+            <button class="mind-btn" type="button" data-name="${esc(x.name)}" title="打开思维导图" aria-label="打开思维导图">
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="3.5" cy="8" r="1.8" stroke="currentColor" stroke-width="1.2"/>
+                <circle cx="12.5" cy="4" r="1.6" stroke="currentColor" stroke-width="1.2"/>
+                <circle cx="12.5" cy="12" r="1.6" stroke="currentColor" stroke-width="1.2"/>
+                <path d="M5.2 7.4C7.5 7 9 4.6 10.9 4.2M5.2 8.6C7.5 9 9 11.4 10.9 11.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+            </button>
             <button class="rename-btn" type="button" data-name="${esc(x.name)}" title="重命名" aria-label="重命名">
               <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
                 <path d="M11.2 2.3l2.5 2.5-7.6 7.6-3 .5.5-3 7.6-7.6z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
@@ -908,7 +923,7 @@ function renderStats(s) {
           <div class="mini-track"><div class="mini-fill" style="width:${(x.chunks / maxChunk * 100).toFixed(0)}%"></div></div>
         </div>`).join("")
     : `<div class="empty-mini">暂无文档</div>`;
-  loadGraph();  // 知识库变化后同步刷新图谱（静默失败，不影响主流程）
+  renderMapIndex(sources);
 }
 async function refreshStats() {
   try { renderStats(await api("/api/status")); }
@@ -1002,86 +1017,23 @@ function renderFlow(result) {
     </div>`).join("") + `</div>`;
 }
 
-/* ---------- 知识图谱渲染 ----------
-   确定性环形布局（不引入力学库）：文档节点居中一列，概念节点环绕，
-   点击节点高亮其直接邻居。纯 SVG，零依赖。 */
-function renderGraph(data) {
-  graphData = data;
-  const box = $("graphBox");
+/* ---------- 思维导图入口 ----------
+   每篇文档单独打开一张图，主界面只列出入口，不把全部概念堆在一起。 */
+function renderMapIndex(sources) {
+  const box = $("mapBox");
   if (!box) return;
-  const nodes = data.nodes || [];
-  const edges = data.edges || [];
-  const docNodes = nodes.filter((n) => n.id.startsWith("doc:"));
-  const conNodes = nodes.filter((n) => !n.id.startsWith("doc:"));
-  if (!nodes.length) {
-    box.innerHTML = `<div class="panel-empty">导入资料后，这里显示文档与概念的关联图</div>`;
-    if ($("graphMeta")) $("graphMeta").textContent = "";
-    return;
-  }
-  const W = 300, H = 240, cx = W / 2, cy = H / 2;
-  const pos = {};
-  // 文档节点：纵向居中排列
-  docNodes.forEach((n, i) => {
-    pos[n.id] = { x: cx, y: cy + (i - (docNodes.length - 1) / 2) * Math.min(52, 150 / Math.max(1, docNodes.length)) };
-  });
-  // 概念节点：外圈均分
-  const r = Math.min(100, 46 + conNodes.length * 1.5);
-  conNodes.forEach((n, i) => {
-    const a = (i / Math.max(1, conNodes.length)) * Math.PI * 2 - Math.PI / 2;
-    pos[n.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r * 0.82 };
-  });
-
-  const lineHtml = edges.map((e) => {
-    const a = pos[e.source], b = pos[e.target];
-    if (!a || !b) return "";
-    return `<line class="edge ${e.kind === "cooccur" ? "co" : ""}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" data-s="${esc(e.source)}" data-t="${esc(e.target)}"/>`;
-  }).join("");
-
-  const nodeHtml = nodes.map((n) => {
-    const p = pos[n.id];
-    if (!p) return "";
-    const isDoc = n.id.startsWith("doc:");
-    const size = isDoc ? 7 : Math.min(6, 2.5 + (n.size || 1) * 0.25);
-    const label = isDoc ? n.label.replace(/\.(md|pdf|docx?|txt)$/i, "") : n.label;
-    return `<g class="node ${isDoc ? "doc-node" : "concept-node"}" data-id="${esc(n.id)}" transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)})">
-      <circle r="${size.toFixed(1)}"/>
-      <text x="${(size + 3).toFixed(1)}" y="3">${esc(label.slice(0, 8))}</text>
-    </g>`;
-  }).join("");
-
-  box.innerHTML = `<div class="graph-wrap">
-    <svg class="graph-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
-      ${lineHtml}${nodeHtml}
-    </svg>
-    <div class="graph-legend"><span><i class="d"></i>文档</span><span><i class="c"></i>概念</span></div>
-  </div>`;
-
-  box.querySelectorAll(".node").forEach((el) => {
-    el.addEventListener("click", () => {
-      const id = el.dataset.id;
-      const neighbors = new Set([id]);
-      box.querySelectorAll(".edge").forEach((ln) => {
-        if (ln.dataset.s === id) neighbors.add(ln.dataset.t);
-        if (ln.dataset.t === id) neighbors.add(ln.dataset.s);
-      });
-      box.querySelectorAll(".node").forEach((n) => {
-        n.classList.toggle("dim", !neighbors.has(n.dataset.id));
-        n.classList.toggle("hl", n.dataset.id === id);
-      });
-      box.querySelectorAll(".edge").forEach((ln) => {
-        const touch = ln.dataset.s === id || ln.dataset.t === id;
-        ln.style.opacity = touch ? "1" : ".15";
-      });
-    });
-  });
-  if ($("graphMeta")) {
-    const st = data.stats || {};
-    $("graphMeta").textContent = `${st.doc_count || 0} 文档 · ${st.concept_count || 0} 概念`;
-  }
-}
-async function loadGraph() {
-  try { renderGraph(await api("/api/graph")); }
-  catch (e) { /* 图谱非核心功能，静默失败 */ }
+  const list = sources || [];
+  if ($("mapMeta")) $("mapMeta").textContent = list.length ? `${list.length} 篇` : "";
+  box.innerHTML = list.length
+    ? `<div class="map-list">${list.map((x) => `
+        <button class="map-item" type="button" data-name="${esc(x.name)}" title="单独打开这篇文档的思维导图">
+          <span class="map-name">${esc(x.name)}</span>
+          <span class="map-count mono">${x.chunks} 片段</span>
+          <svg class="map-arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>`).join("")}</div>`
+    : `<div class="panel-empty">导入资料后，每篇文档可单独打开思维导图</div>`;
 }
 
 /* ---------- 答案渲染 ---------- */
@@ -1292,6 +1244,18 @@ function closeDocModal() {
   $("docFrame").src = "about:blank";
 }
 
+/* ---------- 每篇文档独立的思维导图窗口 ---------- */
+function openMindmap(name) {
+  const url = "/mindmap?name=" + encodeURIComponent(name);
+  // 窗口名按文档区分：可同时打开多篇导图对照，重复打开同一篇则复用
+  const win = window.open(url, "kqa_mind_" + encodeURIComponent(name).slice(0, 24), "width=1120,height=780");
+  if (win) { win.focus(); return; }
+  // 弹窗被拦截时降级为页面内阅读层
+  $("docModalTitle").textContent = "思维导图 · " + name;
+  $("docFrame").src = url;
+  $("docOverlay").hidden = false;
+}
+
 async function doImport(payload, label) {
   const btn = $("importBtn");
   btn.disabled = true;
@@ -1499,6 +1463,12 @@ function beginRename(row) {
   input.addEventListener("dblclick", (e) => e.stopPropagation());
 }
 $("sourceList").addEventListener("click", (e) => {
+  const mind = e.target.closest(".mind-btn");
+  if (mind) {
+    e.stopPropagation();
+    openMindmap(mind.dataset.name);
+    return;
+  }
   const btn = e.target.closest(".rename-btn");
   if (!btn) return;
   e.stopPropagation();
@@ -1506,9 +1476,13 @@ $("sourceList").addEventListener("click", (e) => {
   if (row) beginRename(row);
 });
 $("sourceList").addEventListener("dblclick", (e) => {
-  if (e.target.closest(".rename-input, .rename-btn")) return;
+  if (e.target.closest(".rename-input, .rename-btn, .mind-btn")) return;
   const row = e.target.closest(".src-row.doc");
   if (row) openDocument(row.dataset.name);
+});
+$("mapBox").addEventListener("click", (e) => {
+  const item = e.target.closest(".map-item");
+  if (item) openMindmap(item.dataset.name);
 });
 $("taskbar").addEventListener("click", (e) => {
   const closeBtn = e.target.closest("[data-close]");

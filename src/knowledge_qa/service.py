@@ -315,6 +315,30 @@ class KnowledgeService:
             return {"nodes": [], "edges": [], "stats": {"doc_count": 0, "concept_count": 0}}
         return build_graph(list(self.index.docstore.docs.values()), max_concepts=max_concepts)
 
+    def mindmap(self, name: str, max_concepts: int = 24) -> dict:
+        """构建单篇文档的思维导图数据。
+
+        只取属于该文档的片段，概念与连线都在这一篇内部生成，不会把整个知识库的
+        概念堆到一张图里。供界面的独立思维导图窗口使用。
+        """
+        from .graph import build_graph
+
+        empty_stats = {"doc_count": 0, "chunk_count": 0, "concept_count": 0, "edge_count": 0}
+        empty = {"found": False, "name": name, "nodes": [], "edges": [], "stats": empty_stats}
+        if self.index is None:
+            return empty
+
+        nodes = [
+            node
+            for node in self.index.docstore.docs.values()
+            if str((node.metadata or {}).get("source_name", "")) == name
+        ]
+        if not nodes:
+            return empty
+
+        graph = build_graph(nodes, max_concepts=max_concepts)
+        return {"found": True, "name": name, **graph}
+
     def compare(self, question: str) -> dict:
         """跨文档对比问答：强制多来源取证后生成结构化对比答案。"""
         from .compare import compare as run_compare

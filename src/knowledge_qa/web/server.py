@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 HTML_PATH = Path(__file__).with_name("index.html")
 DOC_PAGE_PATH = Path(__file__).with_name("document.html")
+MINDMAP_PAGE_PATH = Path(__file__).with_name("mindmap.html")
 SAMPLE_NOTES = PROJECT_ROOT / "examples" / "sample_notes"
 
 UPLOAD_EXTS = {".pdf", ".docx", ".doc", ".md", ".markdown", ".txt"}
@@ -180,6 +181,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json({"error": f"文档查看页缺失: {exc}"}, 500)
             return
 
+        if path in ("/mindmap", "/mindmap.html"):
+            try:
+                self._send(200, MINDMAP_PAGE_PATH.read_bytes(), "text/html; charset=utf-8")
+            except OSError as exc:
+                self._json({"error": f"思维导图页缺失: {exc}"}, 500)
+            return
+
         if path == "/api/document":
             name = parse_qs(query).get("name", [""])[0]
             try:
@@ -210,6 +218,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(get_service().knowledge_graph())
             except Exception as exc:  # noqa: BLE001
                 logger.exception("构建知识图谱失败")
+                self._json({"error": str(exc)}, 500)
+            return
+
+        if path == "/api/mindmap":
+            name = parse_qs(query).get("name", [""])[0]
+            try:
+                data = get_service().mindmap(name)
+                if not data.get("found"):
+                    self._json({"error": "知识库中没有这篇文档"}, 404)
+                else:
+                    self._json(data)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("构建单文档思维导图失败")
                 self._json({"error": str(exc)}, 500)
             return
 
