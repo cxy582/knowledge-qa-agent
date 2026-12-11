@@ -29,8 +29,9 @@ def _build_parser() -> argparse.ArgumentParser:
     media.add_argument("--language", help="语言，如 zh / en / auto")
     media.add_argument("--rebuild", action="store_true", help="重建索引（覆盖旧索引）")
 
-    ask = sub.add_parser("ask", help="向知识库提问")
+    ask = sub.add_parser("ask", help="向知识库提问（库外问题默认联网搜索并标注来源）")
     ask.add_argument("question", help="问题内容")
+    ask.add_argument("--no-web", action="store_true", help="库外问题不联网搜索，直接拒答")
 
     ev = sub.add_parser("eval", help="运行评测集，输出引用准确率等指标")
     ev.add_argument("--dataset", default="examples/eval_set.json", help="评测集 JSON 路径")
@@ -104,21 +105,26 @@ def main() -> None:
         return
 
     if args.command == "ask":
-        result = service.ask(args.question)
+        result = service.ask(args.question, web_fallback=not args.no_web)
         if result.status == "refused":
             print(f"[拒答] {result.message}")
             return
+        origin = "网络搜索" if result.source == "web" else "知识库"
+        print(f"[来源：{origin}]")
         print(result.answer)
         if result.citations:
             print("\n--- 引用来源 ---")
             for c in result.citations:
+                if c.get("origin") == "web":
+                    print(f"[{c['index']}] {c['source_name']}（网络）\n    {c.get('url', '')}")
+                    continue
                 if c.get("timestamp"):
                     loc = f"，时间 {c['timestamp']}"
                 elif c.get("page_label"):
                     loc = f"，第 {c['page_label']} 页"
                 else:
                     loc = ""
-                print(f"[{c['index']}] {c['source_name']}{loc}")
+                print(f"[{c['index']}] {c['source_name']}{loc}（知识库）")
         return
 
     if args.command == "compare":

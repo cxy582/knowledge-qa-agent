@@ -195,7 +195,7 @@
   <div class="brand">
     <div class="brand-mark">K</div>
     <span class="brand-name">知识库问答 Agent</span>
-    <span class="version mono">v1.1.0</span>
+    <span class="version mono">v1.2.0</span>
   </div>
   <div class="top-links">
     <a href="https://github.com/cxy582/knowledge-qa-agent">GitHub</a>
@@ -238,6 +238,7 @@
         <div class="tile"><b>零依赖工作台</b><span>Python 标准库 HTTP 服务 + 原生 HTML/CSS/JS，无 CDN、可离线运行</span></div>
         <div class="tile"><b>可量化评测</b><span>内置评测集，输出通过率、拒答准确率、引用命中率等六项指标</span></div>
         <div class="tile"><b>单文档思维导图</b><span>每篇文档单独开一张图，概念左右分列、互不堆叠，可多窗口对照</span></div>
+        <div class="tile"><b>联网兜底与溯源</b><span>库外问题自动搜索取证，答案与引用明确标注「知识库」或「联网搜索」</span></div>
         <div class="tile"><b>开箱即部署</b><span>Dockerfile + docker-compose，数据、密钥与模型缓存全部外挂</span></div>
       </div>
 
@@ -325,6 +326,7 @@ docker compose down          # 数据卷保留</code></pre>
           <li><b>时间戳文档</b>：ffmpeg 抽 16kHz 单声道 → faster-whisper 转写 → 按约 380 字 / 45 秒分组入库，每组带 <code>start_time</code> / <code>end_time</code>。</li>
           <li><b>数据不入库</b>：用户导入内容与密钥均不进 Git，避免版权与隐私问题。</li>
           <li><b>导图按文档分开</b>：<code>/api/mindmap</code> 只取该文档片段构图，概念左右分列，不会把整个知识库的概念堆在一张图里。</li>
+          <li><b>两种来源不混淆</b>：知识库拒答时可用 <code>websearch.py</code> 联网取证，返回 <code>source=web</code> 且每条引用带 <code>origin</code> 与 <code>url</code>；界面用徽章、角标颜色与「网络」标签三重区分。</li>
         </ul>
       </div>
 
@@ -393,6 +395,7 @@ knowledge-qa eval --dataset examples/eval_set.json --out reports</code></pre>
     <section id="changelog" data-keys="版本历史 路线图 changelog v0.1 v0.2 v0.3 v0.4 v1.0">
       <h2>版本历史</h2>
       <div class="timeline">
+        <div class="tl-item"><b>v1.2.0 · 2026-12-11</b><p>库外问题自动联网取证、来源标注与「库外联网」开关；<code>/api/mindmap</code> 之外的 <code>/api/ask</code> 新增 <code>web_fallback</code>。</p></div>
         <div class="tl-item"><b>v1.1.0 · 2026-12-11</b><p>界面精修；每篇文档独立的思维导图窗口，概念不再堆积；新增 <code>/api/mindmap</code>。</p></div>
         <div class="tl-item"><b>v1.0.0 · 2026-12-11</b><p>Docker 部署（Dockerfile / compose / 健康检查 / 模型缓存卷）、<code>dashboard --host</code>、零依赖静态文档站。</p></div>
         <div class="tl-item"><b>v0.4.0 · 2026-12-11</b><p>评测集与引用准确率指标、跨文档对比问答、知识图谱可视化；修复「无信息答案仍返回 ok」。</p></div>
@@ -415,12 +418,14 @@ knowledge-qa eval --dataset examples/eval_set.json --out reports</code></pre>
       <p>用 <code>--port</code> 换端口，或停掉遗留的服务进程；Docker 场景可改 compose 的端口映射左侧值。</p>
       <h3>视频导入报「仅支持 http / https 链接」</h3>
       <p>v0.3 起已支持省略协议、<code>b23.tv</code> 短链和纯 BV 号，会自动补全；确认运行的是最新版本。</p>
+      <h3>知识库里没有的东西会怎么答</h3>
+      <p>默认开启联网兜底：系统自动搜索、抓取正文，只依据搜到的材料生成带引用答案，答案头与证据卡明确标注「联网搜索」，并可点开原文链接。输入框上方的「库外联网」开关、CLI 的 <code>--no-web</code> 或 <code>.env</code> 的 <code>WEB_FALLBACK=0</code> 均可关闭，关闭后回到严格拒答。搜索走标准库、自动使用进程代理，无新增依赖。</p>
       <h3>文档站怎么打开</h3>
       <p>本页零依赖，可直接双击本地 <code>docs/index.html</code> 离线查看；也可在仓库 Settings → Pages 里把 Source 设为 <code>main / docs</code> 托管。</p>
     </section>
 
     <footer>
-      <span>MIT License · 知识库问答 Agent v1.1.0 · </span>
+      <span>MIT License · 知识库问答 Agent v1.2.0 · </span>
       <a href="https://github.com/cxy582/knowledge-qa-agent">cxy582/knowledge-qa-agent</a>
       <div id="empty" class="empty" hidden>没有匹配的章节，换个关键词试试。</div>
     </footer>

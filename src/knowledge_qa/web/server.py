@@ -426,7 +426,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 return
             try:
                 with _lock:
-                    result = get_service().ask(question)
+                    result = get_service().ask(
+                        question, web_fallback=bool(payload.get("web_fallback", True))
+                    )
                 self._json(
                     {
                         "status": result.status,
@@ -435,6 +437,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "citations": result.citations,
                         "debug": result.debug,
                         "elapsed_ms": result.elapsed_ms,
+                        "source": result.source,
                     }
                 )
             except Exception as exc:  # noqa: BLE001

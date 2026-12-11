@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,6 +31,8 @@ class AnswerResult:
     # 检索过程可视化数据（Web 界面使用，CLI 忽略）
     debug: dict = field(default_factory=dict)
     elapsed_ms: int = 0
+    # 答案来源：knowledge_base / web / none，前端据此标注来源
+    source: str = "knowledge_base"
 
 
 class KnowledgeService:
@@ -345,18 +348,30 @@ class KnowledgeService:
 
         return run_compare(self, question).to_dict()
 
-    def ask(self, question: str) -> AnswerResult:
-        """提问，返回带来源引用的答案及检索过程调试信息。"""
+    def ask(self, question: str, web_fallback: bool | None = None) -> AnswerResult:
+        """提问，返回带来源引用的答案及检索过程调试信息。
+
+        当知识库无依据且允许联网兜底时，自动联网搜索并用网络资料作答；
+        每条引用通过 ``origin`` 标明来自知识库还是网络。
+        """
+        allow_web = settings.web_fallback if web_fallback is None else web_fallback
+        started = time.perf_counter()
+
         if self.index is None:
+            if allow_web:
+                return self._web_answer(
+                    question, debug={"empty_kb": True, "hits": [], "retries": 0}, started=started
+                )
             return AnswerResult(
                 status="refused",
                 answer="",
                 citations=[],
                 message="知识库为空，请先导入资料（knowledge-qa import）。",
                 debug={"empty_kb": True},
+                source="none",
+                elapsed_ms=int((time.perf_counter() - started) * 1000),
             )
 
-        started = time.perf_counter()
         if self._graph is None:
             self._graph = build_agent(self.index, Settings.llm, settings)
 
@@ -375,11 +390,85 @@ class KnowledgeService:
         debug = dict(state.get("debug", {}))
         debug["hits"] = state.get("hits", [])
         debug["retries"] = state.get("retries", 0)
-        return AnswerResult(
+        result = AnswerResult(
             status=state.get("status", "refused"),
             answer=state.get("answer", ""),
             citations=state.get("citations", []),
             message=state.get("message", ""),
             debug=debug,
+            elapsed_ms=int((time.perf_counter() - started) * 1000),
+            source="knowledge_base" if state.get("status") == "ok" else "none",
+        )
+        if result.status == "refused" and allow_web:
+            return self._web_answer(question, debug=debug, started=started)
+        return result
+
+    def _web_answer(self, question: str, debug: dict | None, started: float) -> AnswerResult:
+        """知识库无依据时联网取证：搜索 → 抓正文 → 生成带来源标注的答案。"""
+        from .prompts.templates import WEB_ANSWER_PROMPT
+        from .websearch import WebSearcher
+
+        info = dict(debug or {})
+        searcher = WebSearcher(
+            top_k=settings.web_search_top_k,
+            timeout=settings.web_search_timeout,
+            fetch_pages=settings.web_fetch_pages,
+        )
+        outcome = searcher.search(question)
+        info["web_search"] = {
+            "query": outcome.query,
+            "engine": outcome.engine,
+            "result_count": len(outcome.evidences),
+            "error": outcome.error,
+        }
+        info["origin"] = "web"
+        info["web_fallback"] = True
+        info["hits"] = [
+            {
+                "source_name": e.title or e.url,
+                "text": (e.content or e.snippet)[:400],
+                "vector_score": None,
+                "origin": "web",
+                "url": e.url,
+                "title": e.title,
+                "page_label": None,
+                "timestamp": None,
+                "media_url": None,
+            }
+            for e in outcome.evidences
+        ]
+        if not outcome.ok:
+            return AnswerResult(
+                status="refused",
+                answer="",
+                citations=[],
+                message="知识库中没有相关信息；联网搜索也未取到可用资料，因此不作答。",
+                debug=info,
+                source="none",
+                elapsed_ms=int((time.perf_counter() - started) * 1000),
+            )
+
+        blocks = []
+        for i, e in enumerate(outcome.evidences, start=1):
+            body = (e.content or e.snippet)[:1200]
+            blocks.append(f"【{i}】{e.title}\n来源：{e.url}\n内容：{body}")
+        prompt = WEB_ANSWER_PROMPT.format(context="\n\n".join(blocks), question=question)
+        answer = Settings.llm.complete(prompt).text.strip()
+
+        citations = []
+        for n in sorted({int(x) for x in re.findall(r"\[(\d+)\]", answer)}):
+            if 1 <= n <= len(outcome.evidences):
+                c = outcome.evidences[n - 1].to_dict()
+                c["quote"] = (c.get("text") or "")[:120]
+                c["page_label"] = None
+                c["timestamp"] = None
+                citations.append(c)
+        return AnswerResult(
+            status="ok",
+            answer=answer,
+            citations=citations,
+            message="",
+            debug=info,
+            source="web",
             elapsed_ms=int((time.perf_counter() - started) * 1000),
         )

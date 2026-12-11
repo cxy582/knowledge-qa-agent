@@ -466,6 +466,29 @@
   }
   .compare-sources { margin-top: 10px; font-size: 11.5px; color: var(--muted); }
   .compare-sources b { color: var(--ink-2); font-weight: 500; }
+  .composer .compare-toggle + .compare-toggle { margin-left: 8px; }
+
+  /* ---------- 来源标注：知识库 / 联网 ---------- */
+  .source-badge {
+    display: inline-block; margin-left: 8px; padding: 1px 7px;
+    border-radius: 4px; font-size: 10px; font-weight: 600;
+    letter-spacing: .02em; text-transform: none;
+  }
+  .source-badge.kb { background: var(--accent-bg); color: var(--accent); }
+  .source-badge.web { background: var(--amber-bg); color: var(--amber); }
+  .web-sourced .cite {
+    border-color: color-mix(in srgb, var(--amber) 35%, transparent);
+    background: var(--amber-bg); color: var(--amber);
+  }
+  .web-sourced .cite:hover, .web-sourced .cite.active {
+    background: var(--amber); border-color: var(--amber); color: #fff;
+  }
+  .ev-origin {
+    flex: none; font-size: 10px; padding: 1px 6px; border-radius: 4px;
+    background: var(--accent-bg); color: var(--accent);
+  }
+  .ev-origin.web { background: var(--amber-bg); color: var(--amber); }
+  .ev-link { font-size: 11px; color: var(--accent); }
 
   /* ---------- 右栏 ---------- */
   .gauge-value { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 16px; }
@@ -747,6 +770,13 @@
         </svg>
         <span id="compareToggleText">跨文档对比</span>
       </button>
+      <button class="compare-toggle on" id="webToggle" type="button" title="知识库无依据时自动联网搜索，并标明答案来源">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.2"/>
+          <path d="M2.2 8h11.6M8 2c1.7 1.7 2.5 3.7 2.5 6S9.7 12.3 8 14C6.3 12.3 5.5 10.3 5.5 8S6.3 3.7 8 2Z" stroke="currentColor" stroke-width="1.2"/>
+        </svg>
+        <span id="webToggleText">库外联网</span>
+      </button>
       <div class="composer-inner">
         <textarea id="question" rows="1" placeholder="输入你的问题…"></textarea>
         <button class="send" id="sendBtn" title="发送" aria-label="发送">
@@ -806,6 +836,12 @@ const $ = (id) => document.getElementById(id);
 let busy = false;
 let lastStats = null;
 let compareMode = false;
+const WEB_KEY = "kqa_web_fallback_v1";
+let webFallback = true;
+try {
+  const savedWeb = localStorage.getItem(WEB_KEY);
+  if (savedWeb !== null) webFallback = savedWeb === "1";
+} catch (e) { /* 存储不可用则用默认值 */ }
 
 /* ---------- 多任务会话 ----------
    每个任务独立保存问答记录、草稿与右侧检索面板状态，
@@ -953,7 +989,9 @@ function renderGauge(d) {
       <span class="sth" style="left:${clamp(thPct, 12, 88)}%">阈值 ${fmt(th)}</span>
       <span class="s1">1.0</span>
     </div>
-    <div class="gauge-note">原始余弦相似度与拒答阈值的对比。低于阈值时系统直接拒答，不交给模型编造。</div>`;
+    <div class="gauge-note">${d.web_fallback
+      ? "知识库依据不足，已自动联网取证；右栏证据均为网络来源。"
+      : "原始余弦相似度与拒答阈值的对比。低于阈值时系统直接拒答，不交给模型编造。"}</div>`;
   requestAnimationFrame(() => {
     const fill = $("gaugeBox").querySelector(".gauge-fill");
     if (fill) fill.style.width = pct + "%";
@@ -973,19 +1011,22 @@ function renderEvidence(hits) {
     const page = h.page_label ? `第 ${esc(h.page_label)} 页` : "";
     const time = h.timestamp ? esc(h.timestamp) : "";
     const playable = !!h.media_url;
+    const isWeb = h.origin === "web";
     return `
       <div class="ev-card" data-n="${i + 1}">
         <div class="ev-top">
           <span class="ev-idx">${i + 1}</span>
+          <span class="ev-origin ${isWeb ? "web" : ""}">${isWeb ? "网络" : "知识库"}</span>
           <span class="ev-src" title="${esc(h.source_name)}">${esc(h.source_name)}</span>
-          <span class="ev-score">${h.vector_score != null ? fmt(score) : "BM25"}</span>
+          <span class="ev-score">${isWeb ? "外网" : (h.vector_score != null ? fmt(score) : "BM25")}</span>
         </div>
         <div class="ev-bar"><div style="width:0%"></div></div>
         <div class="ev-text">${esc(h.text)}</div>
-        ${(time || page || playable) ? `<div class="ev-foot">
+        ${(time || page || playable || isWeb) ? `<div class="ev-foot">
           ${time ? `<span class="ev-time">${time}</span>` : ""}
           ${page ? `<span class="ev-page" style="margin:0">${page}</span>` : ""}
           ${playable ? `<button class="ev-play" data-name="${esc(h.source_name)}" data-start="${Number(h.start_time) || 0}">▶ 播放片段</button>` : ""}
+          ${isWeb ? `<a class="ev-link" href="${esc(h.url || "")}" target="_blank" rel="noopener noreferrer">打开原文 ↗</a>` : ""}
         </div>` : ""}
       </div>`;
   }).join("");
@@ -1063,7 +1104,10 @@ function itemHtml(item) {
   }
   const r = item.result || {};
   const ok = r.status === "ok";
-  const head = `<div class="answer-head"><span class="label">回答${r.is_compare ? '<span class="compare-badge">跨文档对比</span>' : ''}</span><span class="cost">${r.elapsed_ms || 0} ms</span></div>`;
+  const badge = r.source === "web"
+    ? '<span class="source-badge web">联网搜索</span>'
+    : (ok ? '<span class="source-badge kb">知识库</span>' : "");
+  const head = `<div class="answer-head"><span class="label">回答${r.is_compare ? '<span class="compare-badge">跨文档对比</span>' : ''}${badge}</span><span class="cost">${r.elapsed_ms || 0} ms</span></div>`;
   const sourcesLine = r.is_compare && (r.sources || []).length
     ? `<div class="compare-sources"><b>对比来源：</b>${esc((r.sources || []).join(" · "))}</div>`
     : "";
@@ -1074,7 +1118,7 @@ function itemHtml(item) {
          <p>${esc(r.message || "知识库中没有足够信息回答这个问题。")}</p>
          <div class="rf-hint">这是刻意设计的护栏：宁可拒答，也不编造。可尝试导入更多相关资料，或调低拒答阈值。</div>
        </div>`;
-  return user + `<div class="msg">${head}${body}</div>`;
+  return user + `<div class="msg ${r.source === "web" ? "web-sourced" : ""}">${head}${body}</div>`;
 }
 
 function resetPanels() {
@@ -1212,7 +1256,7 @@ async function ask(question) {
         },
       };
     } else {
-      item.result = await api("/api/ask", { question: q });
+      item.result = await api("/api/ask", { question: q, web_fallback: webFallback });
     }
   } catch (e) {
     item.error = e.message;
@@ -1502,6 +1546,17 @@ $("compareToggle").addEventListener("click", () => {
   $("compareToggleText").textContent = compareMode ? "对比模式：开" : "跨文档对比";
   $("question").placeholder = compareMode ? "跨文档对比：输入想比较的问题…" : "输入你的问题…";
   toast(compareMode ? "已开启跨文档对比：会从多来源取证" : "已关闭跨文档对比");
+});
+$("webToggle").classList.toggle("on", webFallback);
+$("webToggleText").textContent = webFallback ? "库外联网" : "仅知识库";
+$("webToggle").addEventListener("click", () => {
+  webFallback = !webFallback;
+  $("webToggle").classList.toggle("on", webFallback);
+  $("webToggleText").textContent = webFallback ? "库外联网" : "仅知识库";
+  try { localStorage.setItem(WEB_KEY, webFallback ? "1" : "0"); } catch (e) { /* 忽略 */ }
+  toast(webFallback
+    ? "已开启库外联网：知识库无依据时自动搜索并标注来源"
+    : "已关闭联网搜索：库外问题直接拒答");
 });
 $("question").addEventListener("input", () => {
   autoGrow();

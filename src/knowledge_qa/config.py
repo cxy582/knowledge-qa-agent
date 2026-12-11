@@ -27,6 +27,13 @@ def _float(name: str, default: float) -> float:
         return default
 
 
+def _flag(name: str, default: bool = True) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    return value.strip().lower() not in ("", "0", "false", "no", "off")
+
+
 @dataclass(frozen=True)
 class Settings:
     """不可变配置对象，所有默认值都可通过 .env 覆盖。"""
@@ -51,6 +58,12 @@ class Settings:
     # 视频 / 音频转写
     asr_model_size: str = os.getenv("ASR_MODEL_SIZE", "small")
     asr_language: str = os.getenv("ASR_LANGUAGE", "zh") or None
+
+    # 库外问题联网兜底
+    web_fallback: bool = _flag("WEB_FALLBACK", True)
+    web_search_top_k: int = _int("WEB_SEARCH_TOP_K", 3)
+    web_search_timeout: float = _float("WEB_SEARCH_TIMEOUT", 8.0)
+    web_fetch_pages: bool = _flag("WEB_FETCH_PAGES", True)
 
     # 路径
     data_dir: Path = PROJECT_ROOT / "data"

@@ -2,6 +2,17 @@
 
 本项目遵循语义化版本（SemVer）。每个版本的详细说明见 README 的「路线图」章节。
 
+## [1.2.0] - 2026-12-11
+
+### 新增
+- **库外问题自动联网取证**：知识库拒答 / 引用校验失败时，`WebSearcher` 用标准库联网搜索（cn.bing 结果页 + Bing RSS 备用），解析标题 / 链接 / 摘要并抓取前几条页面正文，再让 LLM 只依据这些材料生成带引用答案；零新增依赖，走进程环境的代理设置。
+- **来源标注**：答案头部显示「知识库 / 联网搜索」徽章，引用角标与右栏证据卡区分来源，网络证据带「打开原文 ↗」外链；API 返回 `source`（`knowledge_base` / `web` / `none`）与每条引用的 `origin`、`url`。
+- **可控开关**：界面「库外联网」开关（localStorage 记忆）、`POST /api/ask` 的 `web_fallback` 参数、CLI `ask --no-web`，以及 `.env` 的 `WEB_FALLBACK` / `WEB_SEARCH_TOP_K` / `WEB_SEARCH_TIMEOUT` / `WEB_FETCH_PAGES`。
+- 联网搜索无结果或失败时，明确说明「联网搜索也未取到可用资料」并拒答，不会退回模型编造。
+
+### 测试
+- pytest 36 passed（新增 7 个搜索解析 + 4 个联网兜底服务层测试）；真实服务 + Edge 浏览器端到端验证库外提问返回 `source=web`、库内提问保持 `knowledge_base`、关闭开关直接拒答。正文抓取并行化，避免多站点超时累加。
+
 ## [1.1.0] - 2026-12-11
 
 ### 新增
