@@ -2,6 +2,17 @@
 
 本项目遵循语义化版本（SemVer）。每个版本的详细说明见 README 的「路线图」章节。
 
+## [1.0.0] - 2026-12-11
+
+### 新增
+- **Docker 部署**：`Dockerfile`（`python:3.11-slim` + ffmpeg + `pip install -e ".[media]"` + `HEALTHCHECK`）与 `docker-compose.yml`（端口映射、`env_file` 注入密钥、`./data` 与 `hf-cache` 双卷持久化、健康检查、`restart: unless-stopped`）；`.dockerignore` 排除 `.env` 与用户数据。
+- **容器网络适配**：`knowledge-qa dashboard` 新增 `--host` 参数（默认仍为 `127.0.0.1`），容器内用 `--host 0.0.0.0`；绑定外网地址时不再自动打开浏览器。
+- **零依赖静态文档站**：`docs/index.html` 单页文档，含侧栏导航、章节搜索、代码复制，覆盖快速开始、Docker 部署、架构、CLI 速查、评测指标、版本历史与排障 FAQ；原生 HTML/CSS/JS，可离线打开或托管 GitHub Pages。
+- README 补充 Docker 部署命令、模型缓存初始化与文档站入口。
+
+### 测试
+- pytest 21 passed；CLI 8 个子命令与 `--host` 透传、前端与文档站 JS 语法检查通过。本机无 Docker 引擎，未做镜像构建实测。
+
 ## [0.4.0] - 2026-12-11
 
 ### 新增

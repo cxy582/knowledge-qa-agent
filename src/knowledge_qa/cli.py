@@ -1,4 +1,4 @@
-"""命令行入口：knowledge-qa import / ask / serve。"""
+"""命令行入口：knowledge-qa import / media / ask / eval / compare / graph / serve / dashboard。"""
 
 from __future__ import annotations
 
@@ -46,6 +46,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("serve", help="启动 Streamlit Web 界面（需安装 [web] 可选依赖）")
 
     dash = sub.add_parser("dashboard", help="启动可视化 Web 界面（零依赖，推荐）")
+    dash.add_argument("--host", default="127.0.0.1", help="监听地址，默认 127.0.0.1；容器内用 0.0.0.0")
     dash.add_argument("--port", type=int, default=8765, help="监听端口，默认 8765")
     dash.add_argument("--no-browser", action="store_true", help="不自动打开浏览器")
     return parser
@@ -57,7 +58,9 @@ def main() -> None:
     if args.command == "dashboard":
         from .web.server import run_server
 
-        run_server(port=args.port, open_browser=not args.no_browser)
+        # 绑定到 0.0.0.0 等外网地址时不自动打开浏览器（容器部署场景）
+        open_browser = not args.no_browser and args.host in ("127.0.0.1", "localhost")
+        run_server(host=args.host, port=args.port, open_browser=open_browser)
         return
 
     if args.command == "serve":

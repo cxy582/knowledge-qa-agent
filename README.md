@@ -20,6 +20,7 @@
 - **跨文档对比**：开启「对比模式」后强制从多篇文档取证，生成带来源引用的结构化对比答案。
 - **知识图谱可视化**：自动抽取文档—概念关联并绘制关系图，点击节点高亮邻居。
 - **可量化评测**：内置评测集与引用准确率指标，一条命令输出通过率、拒答准确率、引用命中率等报告。
+- **一键容器部署**：Dockerfile + docker-compose，密钥 / 数据 / 模型缓存全部外挂，附带健康检查与零依赖文档站。
 
 ## 🏗️ 架构
 
@@ -204,6 +205,30 @@ knowledge-qa graph                          # 终端打印摘要与数据
 
 界面右栏「知识图谱」区块会随知识库变化自动刷新，点击概念节点可高亮其关联。
 
+### 7. Docker 部署与文档站（v1.0）
+
+一条命令起服务：
+
+```bash
+cp .env.example .env       # 填入 DEEPSEEK_API_KEY
+docker compose up -d --build
+# 访问 http://localhost:8765
+```
+
+镜像基于 `python:3.11-slim`，内置 ffmpeg；密钥通过 `env_file` 注入，`./data` 与 `hf-cache` 两个卷分别持久化用户数据 / 索引和 BGE 模型缓存，容器带 `/api/health` 健康检查与 `restart: unless-stopped`。
+
+BGE 模型以 `local_files_only=True` 加载，首次部署需先把模型下载到缓存卷：
+
+```bash
+docker compose run --rm knowledge-qa python -c \
+  "from huggingface_hub import snapshot_download; snapshot_download('BAAI/bge-small-zh-v1.5')"
+docker compose restart
+```
+
+常用运维：`docker compose logs -f knowledge-qa`、`docker compose exec knowledge-qa knowledge-qa eval --dataset examples/eval_set.json`、`docker compose down`（数据卷保留）。
+
+**文档站**：[docs/index.html](docs/index.html) 是零依赖单页文档（侧栏导航、章节搜索、代码复制），可直接双击离线打开；也可在仓库 Settings → Pages 把 Source 设为 `main / docs` 托管。容器内启动用 `knowledge-qa dashboard --host 0.0.0.0 --no-browser`。
+
 ## 📁 项目结构
 
 ```
@@ -226,8 +251,12 @@ knowledge_qa_agent/
 ├── data/                  # 用户数据（不入库）
 │   ├── raw/               # 原始文件
 │   └── storage/           # 持久化索引
-├── examples/              # 示例笔记 + 界面展示图
+├── examples/              # 示例笔记 + 界面展示图 + 评测集
 ├── tests/                 # 单元测试 + 回归测试
+├── docs/                  # 零依赖静态文档站（可托管 GitHub Pages）
+├── Dockerfile             # 容器镜像（含 ffmpeg / 健康检查）
+├── docker-compose.yml     # 一键部署（卷 / env_file / restart）
+├── .dockerignore          # 镜像构建排除清单
 └── pyproject.toml
 ```
 
@@ -238,9 +267,9 @@ knowledge_qa_agent/
 - [x] v0.3 视频 / 音频转写入库 + B 站链接智能补全 + 时间戳引用与片段跳播 + 国内镜像适配
 - [x] v0.4 评测集与引用准确率指标
 - [x] v0.4 跨文档对比、知识图谱可视化
-- [ ] v1.0 Docker 部署 + 文档站
+- [x] v1.0 Docker 部署（compose + 缓存卷 + 健康检查）+ 零依赖文档站
 
-当前稳定版本为 `0.4.0`，对应 `main` 分支与 `v0.4.0` tag。
+当前稳定版本为 `1.0.0`，对应 `main` 分支与 `v1.0.0` tag。路线图已全部完成。
 
 > 各版本的具体变更见 [CHANGELOG.md](CHANGELOG.md)。
 
